@@ -1,0 +1,89 @@
+╔════════════════════════════════════════════════════════════════╗
+║                                                                ║
+║     🚀 SIMPLE START GUIDE - FRONTEND + BACKEND                ║
+║                                                                ║
+╚════════════════════════════════════════════════════════════════╝
+
+
+📋 BEFORE YOU START:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Open Docker Desktop (from Windows Start Menu)
+2. Wait for green whale icon 🐳 in system tray
+3. Open PowerShell in this folder
+
+
+🎯 EASIEST WAY - ONE COMMAND:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In PowerShell, type:
+
+    .\quick-start.bat
+
+Then press Enter.
+
+That's it! 🎉
+
+
+📱 WHAT YOU'LL GET:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ Backend server running on port 3001
+✅ Frontend served by backend
+✅ LocalStack running
+✅ All AWS services ready
+
+Open browser: http://localhost:3001
+
+
+🎨 WANT SEPARATE FRONTEND DEV SERVER?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run this instead:
+
+    .\run-full-stack.bat
+
+This opens:
+- Backend on port 3001
+- Frontend on port 3000 (with hot reload)
+
+
+📊 CHECK IF IT'S WORKING:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In browser, visit:
+
+✓ http://localhost:3001          → See your app
+✓ http://localhost:3001/health   → Check backend
+✓ http://localhost:4566/_localstack/health → Check LocalStack
+
+
+🛑 HOW TO STOP:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Press Ctrl+C in PowerShell
+2. Run: docker-compose down
+
+
+❓ PROBLEMS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Docker not running?
+→ Start Docker Desktop from Start Menu
+
+Port already in use?
+→ Run: netstat -an | findstr :3001
+→ Close the program using that port
+
+LocalStack not starting?
+→ Run: docker-compose logs localstack
+→ Try: docker-compose restart localstack
+
+
+═══════════════════════════════════════════════════════════════
+
+Ready? Run this command:
+
+    .\quick-start.bat
+
+═══════════════════════════════════════════════════════════════

@@ -1,0 +1,8 @@
+﻿{
+  "name": "sharp-layer",
+  "version": "1.0.0",
+  "description": "Sharp for Lambda",
+  "dependencies": {
+    "sharp": "0.33.5"
+  }
+}

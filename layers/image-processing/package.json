@@ -1,0 +1,22 @@
+{
+  "name": "advanced-image-processing-layer",
+  "version": "2.0.0",
+  "description": "Advanced image processing layer with Sharp, OpenCV, and AI libraries",
+  "dependencies": {
+    "sharp": "^0.33.5",
+    "jimp": "^0.22.12",
+    "opencv4nodejs": "^5.6.0",
+    "face-api.js": "^0.22.2",
+    "tesseract.js": "^5.0.5",
+    "image-size": "^1.1.1",
+    "exif-parser": "^0.1.12",
+    "color-thief-node": "^1.0.4",
+    "imagemin": "^8.0.1",
+    "imagemin-mozjpeg": "^10.0.0",
+    "imagemin-pngquant": "^9.0.2",
+    "imagemin-webp": "^8.0.0",
+    "gm": "^1.25.0",
+    "canvas": "^2.11.2",
+    "node-vibrant": "^3.2.1"
+  }
+}

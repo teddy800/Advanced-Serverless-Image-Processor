@@ -1,0 +1,121 @@
+services:
+  # LocalStack - AWS Services Simulation
+  localstack:
+    container_name: localstack-main
+    image: localstack/localstack:3.0
+    ports:
+      - "4566:4566"            # LocalStack Gateway
+      - "4510-4559:4510-4559"  # External services port range
+    environment:
+      # Core LocalStack Configuration
+      - DEBUG=1
+      - LAMBDA_EXECUTOR=docker
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - SERVICES=s3,lambda,apigateway,dynamodb,sns,sqs,iam,logs,events,cloudformation
+      - DATA_DIR=/tmp/localstack/data
+      - PERSISTENCE=1
+      - LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT=300
+      - LAMBDA_DOCKER_NETWORK=advanced-image-processor_localstack-network
+      - LAMBDA_REMOVE_CONTAINERS=false
+      - EDGE_PORT=4566
+      - HOST_TMP_FOLDER=${TMPDIR:-/tmp}/localstack
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - LOCALSTACK_HOST=localhost
+      - LAMBDA_STAY_OPEN_MODE=1
+      - LAMBDA_IGNORE_ARCHITECTURE=1
+      # Advanced Features
+      - LAMBDA_FALLBACK_URL=http://lambda-api:3002
+      - S3_SKIP_SIGNATURE_VALIDATION=1
+      - DISABLE_CORS_CHECKS=1
+      - SKIP_SSL_CERT_DOWNLOAD=1
+    volumes:
+      - "${TMPDIR:-/tmp}/localstack:/tmp/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./init-scripts:/etc/localstack/init/ready.d"
+      - "./lambda-functions:/opt/code/localstack/lambda-functions"
+      - "./layers:/opt/code/localstack/layers"
+    networks:
+      - localstack-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Redis for caching and real-time features
+  redis:
+    container_name: redis-cache
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - localstack-network
+
+  # PostgreSQL for advanced analytics (optional)
+  postgres:
+    container_name: postgres-analytics
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: image_analytics
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - localstack-network
+
+  # Frontend development server (standalone)
+  frontend:
+    container_name: frontend-dev
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - "./frontend:/app"
+      - "/app/node_modules"
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - API_URL=http://localstack:4566
+      - LOCALSTACK_ENDPOINT=http://localstack:4566
+    networks:
+      - localstack-network
+    depends_on:
+      - localstack
+
+  # Simple HTTP server for Lambda functions (LocalStack direct)
+  lambda-dev:
+    container_name: lambda-dev-server
+    image: node:18-alpine
+    working_dir: /app
+    ports:
+      - "3001:3001"
+    volumes:
+      - "./src:/app/src"
+      - "./layers:/app/layers"
+      - "./package.json:/app/package.json"
+    command: >
+      sh -c "
+        npm install &&
+        cd src/generate-upload-url && npm install &&
+        cd ../process-image && npm install &&
+        cd ../list-images && npm install &&
+        echo 'Lambda development server ready' &&
+        tail -f /dev/null
+      "
+    networks:
+      - localstack-network
+    depends_on:
+      - localstack
+
+volumes:
+  postgres_data:
+
+networks:
+  localstack-network:
+    driver: bridge

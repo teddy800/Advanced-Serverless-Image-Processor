@@ -1,0 +1,584 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Advanced Serverless Image Processing Platform 2025 - Docker LocalStack Compatible with AI, Real-time Analytics, and Advanced Features
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: advanced-image-processor
+    Description: Unique project name for resources
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Environment name
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 300
+    MemorySize: 3008
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        PROJECT_NAME: !Ref ProjectName
+        RAW_BUCKET: !Sub "${ProjectName}-raw"
+        PROCESSED_BUCKET: !Sub "${ProjectName}-processed"
+        ANALYTICS_BUCKET: !Sub "${ProjectName}-analytics"
+        METADATA_TABLE: AdvancedImageMetadata
+        ANALYTICS_TABLE: ImageAnalytics
+        QUEUE_TABLE: ProcessingQueue
+        REDIS_ENDPOINT: redis:6379
+        POSTGRES_ENDPOINT: postgres:5432
+        THUMBNAIL_SIZES: "150,300,600,1200,1920"
+        MAX_FILE_SIZE: "50000000"
+        SUPPORTED_FORMATS: "jpg,jpeg,png,webp,tiff,bmp"
+        AI_CONFIDENCE_THRESHOLD: "75"
+        ENABLE_FACE_DETECTION: "true"
+        ENABLE_OBJECT_DETECTION: "true"
+        ENABLE_TEXT_EXTRACTION: "true"
+        ENABLE_CONTENT_MODERATION: "true"
+
+Resources:
+  # Enhanced S3 Buckets with Lifecycle and Analytics
+  RawBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ProjectName}-raw"
+      VersioningConfiguration:
+        Status: Enabled
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: [GET, PUT, POST, DELETE, HEAD]
+            AllowedOrigins: ["*"]
+            ExposedHeaders: [ETag, x-amz-version-id]
+            MaxAgeSeconds: 3600
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteIncompleteMultipartUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: TransitionToIA
+            Status: Enabled
+            Transition:
+              Days: 30
+              StorageClass: STANDARD_IA
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt ProcessImageFunction.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: suffix
+                    Value: .jpg
+                  - Name: suffix
+                    Value: .jpeg
+                  - Name: suffix
+                    Value: .png
+                  - Name: suffix
+                    Value: .webp
+
+  ProcessedBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ProjectName}-processed"
+      VersioningConfiguration:
+        Status: Enabled
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: [GET, HEAD]
+            AllowedOrigins: ["*"]
+            MaxAgeSeconds: 3600
+
+  AnalyticsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${ProjectName}-analytics"
+      VersioningConfiguration:
+        Status: Enabled
+
+  # Enhanced DynamoDB Tables
+  ImageMetadataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: AdvancedImageMetadata
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: imageId
+          AttributeType: S
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: tags
+          AttributeType: S
+      KeySchema:
+        - AttributeName: imageId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: UserIndex
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: StatusIndex
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: TagsIndex
+          KeySchema:
+            - AttributeName: tags
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  AnalyticsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ImageAnalytics
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: analyticsId
+          AttributeType: S
+        - AttributeName: imageId
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+        - AttributeName: eventType
+          AttributeType: S
+      KeySchema:
+        - AttributeName: analyticsId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: ImageIndex
+          KeySchema:
+            - AttributeName: imageId
+              KeyType: HASH
+            - AttributeName: timestamp
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: EventTypeIndex
+          KeySchema:
+            - AttributeName: eventType
+              KeyType: HASH
+            - AttributeName: timestamp
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ProcessingQueueTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ProcessingQueue
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: queueId
+          AttributeType: S
+        - AttributeName: priority
+          AttributeType: N
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: queueId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PriorityIndex
+          KeySchema:
+            - AttributeName: priority
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # Enhanced Lambda Layers
+  AdvancedImageProcessingLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "${ProjectName}-advanced-processing"
+      ContentUri: layers/image-processing/
+      CompatibleRuntimes:
+        - nodejs20.x
+      Description: Advanced image processing with Sharp, OpenCV, and AI libraries
+    Metadata:
+      BuildMethod: nodejs20.x
+
+  AIAnalysisLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "${ProjectName}-ai-analysis"
+      ContentUri: layers/ai-analysis/
+      CompatibleRuntimes:
+        - nodejs20.x
+      Description: AI analysis libraries for computer vision and ML
+    Metadata:
+      BuildMethod: nodejs20.x
+
+  # SNS Topics for Real-time Notifications
+  ProcessingNotificationsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: image-processing-notifications
+      DisplayName: Image Processing Notifications
+
+  ErrorNotificationsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: image-processing-errors
+      DisplayName: Image Processing Errors
+
+  RealTimeUpdatesTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: real-time-updates
+      DisplayName: Real-time Updates
+
+  # SQS Queues for Processing Pipeline
+  ProcessingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: image-processing-queue
+      VisibilityTimeoutSeconds: 300
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ProcessingDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  ProcessingDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: image-processing-dlq
+      MessageRetentionPeriod: 1209600
+
+  PriorityProcessingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: priority-processing-queue
+      VisibilityTimeoutSeconds: 300
+      MessageRetentionPeriod: 1209600
+
+  # API Gateway with Enhanced Features
+  AdvancedImageProcessingApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-User-Id'"
+        AllowOrigin: "'*'"
+        MaxAge: "'600'"
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'*'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'*'"
+      DefinitionBody:
+        swagger: "2.0"
+        info:
+          title: Advanced Image Processing API
+          version: "2.0"
+        paths:
+          /upload:
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GenerateUploadUrlFunction.Arn}/invocations"
+          /images:
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ListImagesFunction.Arn}/invocations"
+          /images/{imageId}:
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetImageDetailsFunction.Arn}/invocations"
+          /analytics:
+            get:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GetAnalyticsFunction.Arn}/invocations"
+          /process/{imageId}:
+            post:
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                uri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${TriggerProcessingFunction.Arn}/invocations"
+
+  # Lambda Functions
+  GenerateUploadUrlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-generate-upload-url"
+      CodeUri: src/generate-upload-url/
+      Handler: index.handler
+      Description: Generate pre-signed URLs for secure image uploads
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref RawBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ImageMetadataTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ProcessingNotificationsTopic.TopicName
+      Events:
+        UploadApi:
+          Type: Api
+          Properties:
+            Path: /upload
+            Method: get
+            RestApiId: !Ref AdvancedImageProcessingApi
+
+  ProcessImageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-process-image"
+      CodeUri: src/process-image/
+      Handler: index.handler
+      Description: Advanced image processing with AI analysis
+      ReservedConcurrencyLimit: 10
+      Layers:
+        - !Ref AdvancedImageProcessingLayer
+        - !Ref AIAnalysisLayer
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref RawBucket
+        - S3CrudPolicy:
+            BucketName: !Ref ProcessedBucket
+        - S3CrudPolicy:
+            BucketName: !Ref AnalyticsBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ImageMetadataTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AnalyticsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProcessingQueueTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ProcessingNotificationsTopic.TopicName
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ErrorNotificationsTopic.TopicName
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt RealTimeUpdatesTopic.TopicName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ProcessingQueue.QueueName
+        - AmazonRekognitionFullAccess
+      Events:
+        S3Trigger:
+          Type: S3
+          Properties:
+            Bucket: !Ref RawBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: suffix
+                    Value: .jpg
+                  - Name: suffix
+                    Value: .jpeg
+                  - Name: suffix
+                    Value: .png
+                  - Name: suffix
+                    Value: .webp
+
+  ListImagesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-list-images"
+      CodeUri: src/list-images/
+      Handler: index.handler
+      Description: List and search images with advanced filtering
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ImageMetadataTable
+        - S3ReadPolicy:
+            BucketName: !Ref ProcessedBucket
+      Events:
+        ListApi:
+          Type: Api
+          Properties:
+            Path: /images
+            Method: get
+            RestApiId: !Ref AdvancedImageProcessingApi
+
+  GetImageDetailsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-get-image-details"
+      CodeUri: src/get-image-details/
+      Handler: index.handler
+      Description: Get detailed image information and analytics
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ImageMetadataTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref AnalyticsTable
+        - S3ReadPolicy:
+            BucketName: !Ref ProcessedBucket
+      Events:
+        DetailsApi:
+          Type: Api
+          Properties:
+            Path: /images/{imageId}
+            Method: get
+            RestApiId: !Ref AdvancedImageProcessingApi
+
+  GetAnalyticsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-get-analytics"
+      CodeUri: src/get-analytics/
+      Handler: index.handler
+      Description: Get processing analytics and insights
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref AnalyticsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref ImageMetadataTable
+      Events:
+        AnalyticsApi:
+          Type: Api
+          Properties:
+            Path: /analytics
+            Method: get
+            RestApiId: !Ref AdvancedImageProcessingApi
+
+  TriggerProcessingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-trigger-processing"
+      CodeUri: src/trigger-processing/
+      Handler: index.handler
+      Description: Manually trigger image processing with custom parameters
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ProcessingQueue.QueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt PriorityProcessingQueue.QueueName
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProcessingQueueTable
+      Events:
+        TriggerApi:
+          Type: Api
+          Properties:
+            Path: /process/{imageId}
+            Method: post
+            RestApiId: !Ref AdvancedImageProcessingApi
+
+  # Real-time WebSocket API
+  WebSocketApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub "${ProjectName}-websocket"
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: "$request.body.action"
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: $connect
+      AuthorizationType: NONE
+      OperationName: ConnectRoute
+      Target: !Join
+        - '/'
+        - - 'integrations'
+          - !Ref ConnectInteg
+
+  ConnectInteg:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WebSocketApi
+      Description: Connect Integration
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WebSocketFunction.Arn}/invocations"
+
+  WebSocketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${ProjectName}-websocket"
+      CodeUri: src/websocket/
+      Handler: index.handler
+      Description: Handle WebSocket connections for real-time updates
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ImageMetadataTable
+        - Statement:
+          - Effect: Allow
+            Action:
+              - execute-api:ManageConnections
+            Resource: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*"
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${AdvancedImageProcessingApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}/"
+    Export:
+      Name: !Sub "${ProjectName}-api-url"
+
+  WebSocketUrl:
+    Description: WebSocket API endpoint URL
+    Value: !Sub "wss://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}"
+    Export:
+      Name: !Sub "${ProjectName}-websocket-url"
+
+  RawBucketName:
+    Description: Raw images S3 bucket name
+    Value: !Ref RawBucket
+    Export:
+      Name: !Sub "${ProjectName}-raw-bucket"
+
+  ProcessedBucketName:
+    Description: Processed images S3 bucket name
+    Value: !Ref ProcessedBucket
+    Export:
+      Name: !Sub "${ProjectName}-processed-bucket"
+
+  AnalyticsBucketName:
+    Description: Analytics S3 bucket name
+    Value: !Ref AnalyticsBucket
+    Export:
+      Name: !Sub "${ProjectName}-analytics-bucket"
+
+  ImageMetadataTableName:
+    Description: Image metadata DynamoDB table name
+    Value: !Ref ImageMetadataTable
+    Export:
+      Name: !Sub "${ProjectName}-metadata-table"
+
+  AnalyticsTableName:
+    Description: Analytics DynamoDB table name
+    Value: !Ref AnalyticsTable
+    Export:
+      Name: !Sub "${ProjectName}-analytics-table"

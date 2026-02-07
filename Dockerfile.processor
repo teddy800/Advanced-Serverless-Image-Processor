@@ -1,0 +1,44 @@
+FROM node:18-alpine
+
+# Install system dependencies for advanced image processing
+RUN apk add --no-cache \
+    vips-dev \
+    imagemagick \
+    python3 \
+    make \
+    g++ \
+    libc6-compat \
+    curl \
+    ffmpeg
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies including advanced image processing libraries
+RUN npm install
+
+# Install additional image processing libraries
+RUN npm install \
+    sharp@0.33.5 \
+    jimp@0.22.12 \
+    canvas@2.11.2 \
+    node-vibrant@3.2.1 \
+    exif-parser@0.1.12 \
+    image-size@1.1.1
+
+# Copy source code
+COPY src/ ./src/
+COPY layers/ ./layers/
+COPY image-processor-worker.js ./
+
+# Create necessary directories
+RUN mkdir -p uploads processed temp logs
+
+# Set permissions
+RUN chmod -R 755 /app
+
+EXPOSE 3004
+
+CMD ["node", "image-processor-worker.js"]

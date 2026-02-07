@@ -1,0 +1,40 @@
+FROM node:18-alpine
+
+# Install system dependencies for image processing
+RUN apk add --no-cache \
+    vips-dev \
+    python3 \
+    make \
+    g++ \
+    libc6-compat \
+    curl
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+COPY src/*/package*.json ./src/
+
+# Install dependencies
+RUN npm install
+
+# Install Sharp and image processing libraries
+RUN npm install sharp@0.33.5 --platform=linux --arch=x64
+
+# Copy source code
+COPY src/ ./src/
+COPY layers/ ./layers/
+
+# Create necessary directories
+RUN mkdir -p uploads processed temp logs
+
+# Set permissions
+RUN chmod -R 755 /app
+
+EXPOSE 3002
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:3002/health || exit 1
+
+CMD ["node", "lambda-server.js"]

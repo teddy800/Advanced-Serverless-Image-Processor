@@ -1,0 +1,185 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║                                                                      ║
+║     🔧 MANUAL FIX FOR CURRENT ISSUES                                ║
+║                                                                      ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+
+🚨 ISSUE 1: Port 3001 Already in Use
+═══════════════════════════════════════════════════════════════════════
+
+SOLUTION A: Kill the process using port 3001
+
+1. Open Task Manager (Ctrl + Shift + Esc)
+2. Go to "Details" tab
+3. Look for "node.exe" processes
+4. Right-click each node.exe → End Task
+5. Try starting again
+
+OR
+
+SOLUTION B: Use the fix script
+Just run: fix-and-run.bat
+
+
+🚨 ISSUE 2: Frontend Module Error (ajv/dist/compile/codegen)
+═══════════════════════════════════════════════════════════════════════
+
+SOLUTION: Clean install frontend dependencies
+
+Run these commands:
+
+cd frontend
+rmdir /s /q node_modules
+del package-lock.json
+npm cache clean --force
+npm install --legacy-peer-deps
+cd ..
+
+
+📋 COMPLETE FIX STEPS (Do this now)
+═══════════════════════════════════════════════════════════════════════
+
+Step 1: Close all Node processes
+   • Press Ctrl+C in any terminal running node
+   • Or close all Command Prompt windows
+
+Step 2: Fix frontend dependencies
+   cd frontend
+   rmdir /s /q node_modules
+   del package-lock.json
+   npm install --legacy-peer-deps
+   cd ..
+
+Step 3: Restart LocalStack
+   docker-compose restart localstack
+   
+   Wait 10 seconds...
+
+Step 4: Setup AWS resources
+   node localstack-setup.js
+
+Step 5: Start backend (NEW terminal window)
+   node server-enhanced.js
+   
+   Keep this window open!
+
+Step 6: Start frontend (ANOTHER NEW terminal window)
+   cd frontend
+   npm start
+   
+   Keep this window open!
+
+Step 7: Wait and open browser
+   Wait 30 seconds for compilation
+   Open: http://localhost:3000
+
+
+🚀 EASIEST WAY (Automated)
+═══════════════════════════════════════════════════════════════════════
+
+Just run this file:
+   fix-and-run.bat
+
+It will:
+✓ Kill processes on port 3001
+✓ Fix frontend dependencies
+✓ Restart LocalStack
+✓ Setup AWS resources
+✓ Start backend server
+✓ Start frontend app
+
+
+⚡ QUICK COMMANDS
+═══════════════════════════════════════════════════════════════════════
+
+Kill port 3001:
+   for /f "tokens=5" %a in ('netstat -ano ^| findstr :3001') do taskkill /F /PID %a
+
+Fix frontend:
+   cd frontend && rmdir /s /q node_modules && npm install --legacy-peer-deps && cd ..
+
+Restart everything:
+   docker-compose restart localstack
+
+
+🎯 WHAT TO DO RIGHT NOW
+═══════════════════════════════════════════════════════════════════════
+
+Option 1 (Easiest):
+   1. Close all terminal windows
+   2. Double-click: fix-and-run.bat
+   3. Wait for it to complete
+   4. Open http://localhost:3000
+
+Option 2 (Manual):
+   1. Close all terminal windows
+   2. Open NEW terminal
+   3. Run: cd frontend
+   4. Run: rmdir /s /q node_modules
+   5. Run: npm install --legacy-peer-deps
+   6. Run: cd ..
+   7. Run: docker-compose restart localstack
+   8. Wait 10 seconds
+   9. Run: node localstack-setup.js
+   10. Open NEW terminal: node server-enhanced.js
+   11. Open ANOTHER NEW terminal: cd frontend && npm start
+   12. Wait 30 seconds
+   13. Open http://localhost:3000
+
+
+✅ VERIFICATION
+═══════════════════════════════════════════════════════════════════════
+
+After starting, check:
+
+1. Backend running?
+   Open: http://localhost:3001/health
+   Should see: {"status":"healthy",...}
+
+2. Frontend running?
+   Open: http://localhost:3000
+   Should see: Dashboard page
+
+3. LocalStack running?
+   Run: docker ps
+   Should see: localstack container
+
+
+🆘 STILL HAVING ISSUES?
+═══════════════════════════════════════════════════════════════════════
+
+If frontend still won't start:
+
+1. Delete node_modules in BOTH locations:
+   rmdir /s /q node_modules
+   rmdir /s /q frontend\node_modules
+
+2. Clear npm cache:
+   npm cache clean --force
+
+3. Reinstall everything:
+   npm install --legacy-peer-deps
+   cd frontend
+   npm install --legacy-peer-deps
+   cd ..
+
+4. Try again:
+   fix-and-run.bat
+
+
+If port 3001 still in use:
+
+1. Change port in .env file:
+   PORT=3002
+
+2. Update frontend proxy in frontend/package.json:
+   "proxy": "http://localhost:3002"
+
+3. Start again
+
+
+═══════════════════════════════════════════════════════════════════════
+Run: fix-and-run.bat
+Then open: http://localhost:3000
+═══════════════════════════════════════════════════════════════════════

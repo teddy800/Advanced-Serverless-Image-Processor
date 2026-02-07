@@ -1,0 +1,25 @@
+{
+  "name": "ai-analysis-layer",
+  "version": "2.0.0",
+  "description": "AI analysis layer for computer vision and machine learning",
+  "dependencies": {
+    "@tensorflow/tfjs-node": "^4.15.0",
+    "@tensorflow/tfjs-node-gpu": "^4.15.0",
+    "mobilenet": "^2.1.0",
+    "coco-ssd": "^2.2.2",
+    "toxicity": "^1.2.2",
+    "universal-sentence-encoder": "^1.3.3",
+    "face-landmarks-detection": "^0.0.3",
+    "body-pix": "^2.2.1",
+    "deeplab": "^0.2.1",
+    "posenet": "^2.2.2",
+    "handpose": "^0.0.6",
+    "facemesh": "^0.0.5",
+    "blazeface": "^0.0.7",
+    "qr-scanner": "^1.4.2",
+    "jsqr": "^1.4.0",
+    "node-nlp": "^4.27.0",
+    "sentiment": "^5.0.2",
+    "compromise": "^14.10.0"
+  }
+}

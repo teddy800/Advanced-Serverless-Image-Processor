@@ -1,0 +1,13 @@
+{
+  "name": "generate-upload-url",
+  "version": "2.0.0",
+  "description": "Generate pre-signed URLs for secure image uploads",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.490.0",
+    "@aws-sdk/s3-request-presigner": "^3.490.0",
+    "@aws-sdk/client-dynamodb": "^3.490.0",
+    "@aws-sdk/client-sns": "^3.490.0",
+    "uuid": "^9.0.1"
+  }
+}
